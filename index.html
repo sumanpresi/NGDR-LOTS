@@ -1,0 +1,1812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NGDR Exploration Report Tracker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{
+  --ink:#1c2521;
+  --paper:#f6f4ed;
+  --core:#2f5d4f;
+  --core-soft:#dde9e3;
+  --seam:#c8503a;
+  --seam-soft:#fbe4dc;
+  --slate:#56635d;
+  --line:#d8d4c6;
+  --card:#ffffff;
+  --good:#3a7d5c;
+  --warn:#c8503a;
+  --pending:#b48a2e;
+  font-family:"Iowan Old Style","Source Serif Pro",Georgia,serif;
+}
+*{box-sizing:border-box;}
+body{
+  margin:0;
+  background:var(--paper);
+  color:var(--ink);
+  font-family:'Source Sans Pro',-apple-system,BlinkMacSystemFont,sans-serif;
+}
+.dark body, body.dark{
+  --ink:#e7e5dc;
+  --paper:#1b211e;
+  --core:#7fb8a3;
+  --core-soft:#27332e;
+  --seam:#e8896f;
+  --seam-soft:#33241f;
+  --slate:#9aa6a0;
+  --line:#3a4540;
+  --card:#222a26;
+}
+body.dark{background:var(--paper);color:var(--ink);}
+
+.app{min-height:100vh;display:flex;}
+
+/* SIDEBAR */
+.sidebar{
+  width:230px;flex-shrink:0;background:var(--core);color:#f6f4ed;
+  display:flex;flex-direction:column;padding:24px 0;
+  transition:width .25s ease;position:sticky;top:0;height:100vh;overflow:hidden;
+}
+.sidebar.collapsed{width:64px;}
+.brand{
+  display:flex;align-items:center;gap:12px;padding:0 20px 24px;
+  border-bottom:1px solid rgba(255,255,255,0.15);margin-bottom:16px;
+  white-space:nowrap;
+}
+.brand .mark{
+  width:34px;height:34px;border-radius:6px;background:var(--seam);
+  display:flex;align-items:center;justify-content:center;font-weight:800;
+  font-family:Georgia,serif;font-size:18px;flex-shrink:0;color:#fff;
+}
+.brand .name{font-family:Georgia,serif;font-size:15px;line-height:1.25;}
+.brand .name small{display:block;font-size:11px;opacity:.7;font-weight:400;letter-spacing:.06em;}
+.sidebar.collapsed .name, .sidebar.collapsed .nav-label, .sidebar.collapsed .sidebar-foot span{display:none;}
+
+.nav{flex:1;display:flex;flex-direction:column;gap:2px;padding:0 12px;}
+.nav button{
+  display:flex;align-items:center;gap:12px;padding:11px 12px;border:none;
+  background:transparent;color:#f6f4ed;border-radius:8px;cursor:pointer;
+  font-size:14px;font-weight:600;text-align:left;width:100%;white-space:nowrap;
+  font-family:inherit;opacity:.78;transition:.15s;
+}
+.nav button:hover{background:rgba(255,255,255,0.08);opacity:1;}
+.nav button.active{background:rgba(255,255,255,0.16);opacity:1;}
+.nav .num{
+  width:22px;height:22px;border-radius:50%;border:1px solid rgba(255,255,255,.35);
+  display:flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0;
+  font-family:Georgia,serif;
+}
+.nav button.active .num{background:var(--seam);border-color:var(--seam);}
+
+.sidebar-foot{padding:14px 20px 0;border-top:1px solid rgba(255,255,255,0.15);margin-top:12px;}
+.toggle-btn{
+  background:transparent;border:1px solid rgba(255,255,255,.3);color:#f6f4ed;
+  border-radius:6px;padding:6px;cursor:pointer;display:flex;align-items:center;justify-content:center;
+}
+
+/* MAIN */
+.main{flex:1;min-width:0;display:flex;flex-direction:column;}
+.topbar{
+  display:flex;align-items:center;justify-content:space-between;gap:16px;
+  padding:18px 28px;border-bottom:1px solid var(--line);background:var(--paper);
+  position:sticky;top:0;z-index:20;flex-wrap:wrap;
+}
+.topbar h1{font-family:Georgia,serif;font-size:22px;margin:0;font-weight:600;}
+.topbar .sub{font-size:12px;color:var(--slate);margin-top:2px;}
+.topbar-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+
+.btn{
+  font-family:inherit;font-size:13px;font-weight:600;padding:9px 16px;border-radius:7px;
+  border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;
+  display:inline-flex;align-items:center;gap:8px;transition:.15s;white-space:nowrap;
+}
+.btn:hover{border-color:var(--core);}
+.btn.primary{background:var(--core);color:#fff;border-color:var(--core);}
+.btn.primary:hover{opacity:.9;}
+.btn.accent{background:var(--seam);color:#fff;border-color:var(--seam);}
+.btn.accent:hover{opacity:.9;}
+.btn.sm{padding:6px 12px;font-size:12px;}
+input[type=file]{display:none;}
+
+.content{padding:24px 28px 60px;flex:1;}
+
+/* WARNINGS */
+.banner{
+  display:flex;gap:10px;align-items:flex-start;padding:12px 16px;border-radius:8px;
+  background:var(--seam-soft);border:1px solid var(--seam);color:var(--ink);
+  font-size:13px;margin-bottom:16px;
+}
+.banner b{color:var(--seam);}
+.banner.info{background:var(--core-soft);border-color:var(--core);}
+.banner.info b{color:var(--core);}
+
+/* KPI GRID */
+.kpi-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:24px;
+}
+.kpi{
+  background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;
+  position:relative;overflow:hidden;
+}
+.kpi::before{
+  content:'';position:absolute;top:0;left:0;width:4px;height:100%;background:var(--core);
+}
+.kpi.alt::before{background:var(--seam);}
+.kpi .label{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--slate);font-weight:700;margin-bottom:8px;}
+.kpi .value{font-family:Georgia,serif;font-size:30px;font-weight:700;line-height:1;}
+.kpi .value small{font-size:14px;font-weight:600;color:var(--slate);}
+.kpi .delta{font-size:12px;margin-top:6px;color:var(--good);}
+.kpi .delta.bad{color:var(--warn);}
+
+/* PANELS */
+.grid2{display:grid;grid-template-columns:1.3fr 1fr;gap:18px;margin-bottom:18px;}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-bottom:18px;}
+@media(max-width:1000px){.grid2,.grid3{grid-template-columns:1fr;}}
+
+.panel{
+  background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 20px;
+}
+.panel h3{
+  font-family:Georgia,serif;font-size:15px;margin:0 0 4px;font-weight:700;
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+}
+.panel .desc{font-size:12px;color:var(--slate);margin:0 0 14px;}
+.chart-wrap{position:relative;height:280px;}
+.chart-wrap.tall{height:380px;}
+
+/* INSIGHTS */
+.insight-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;}
+.insight-list li{
+  display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.5;
+  padding-bottom:10px;border-bottom:1px solid var(--line);
+}
+.insight-list li:last-child{border-bottom:none;padding-bottom:0;}
+.insight-list .tag{
+  font-family:Georgia,serif;font-size:11px;font-weight:700;padding:2px 8px;border-radius:4px;
+  background:var(--core-soft);color:var(--core);white-space:nowrap;flex-shrink:0;
+}
+.insight-list .tag.warn{background:var(--seam-soft);color:var(--seam);}
+
+/* FILTER BAR */
+.filterbar{
+  display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:18px;
+  background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;
+}
+.filterbar .fgroup{display:flex;flex-direction:column;gap:4px;}
+.filterbar label{font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--slate);font-weight:700;}
+.filterbar select,.filterbar input[type=text],.filterbar input[type=date]{
+  font-family:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);
+  border-radius:6px;background:var(--paper);color:var(--ink);min-width:140px;
+}
+.filterbar .search{flex:1;min-width:200px;}
+.filterbar .search input{width:100%;}
+
+/* TABLE */
+.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--card);}
+table{width:100%;border-collapse:collapse;font-size:13px;min-width:600px;}
+thead th{
+  position:sticky;top:0;background:var(--core);color:#fff;text-align:left;padding:10px 12px;
+  font-weight:600;cursor:pointer;white-space:nowrap;user-select:none;font-size:12px;
+}
+thead th:hover{background:var(--seam);}
+thead th .arrow{font-size:10px;opacity:.7;margin-left:4px;}
+tbody td{padding:8px 12px;border-bottom:1px solid var(--line);white-space:nowrap;}
+tbody tr:nth-child(even){background:var(--core-soft);}
+tbody tr:hover{background:var(--seam-soft);}
+tfoot td{padding:8px 12px;border-top:2px solid var(--core);background:var(--core-soft);font-weight:700;}
+.cell-num{text-align:right;font-family:Georgia,serif;}
+.pagination{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 4px;flex-wrap:wrap;font-size:13px;}
+.pagination .pages{display:flex;gap:6px;align-items:center;}
+
+.colpicker{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;}
+.colpicker label{
+  display:flex;align-items:center;gap:5px;font-size:12px;background:var(--core-soft);
+  padding:4px 9px;border-radius:14px;cursor:pointer;color:var(--ink);
+}
+.colpicker input{accent-color:var(--core);}
+
+/* TABS for analysis sub-charts */
+.subtabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;}
+.subtabs button{
+  font-family:inherit;font-size:12px;font-weight:600;padding:7px 14px;border-radius:20px;
+  border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;
+}
+.subtabs button.active{background:var(--core);color:#fff;border-color:var(--core);}
+
+/* NEW FIELDS PANEL */
+.field-card{
+  border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:8px;
+  font-size:12px;background:var(--paper);
+}
+.field-card .ftitle{font-weight:700;font-family:Georgia,serif;font-size:13px;margin-bottom:4px;}
+.field-card .fmeta{color:var(--slate);margin-bottom:4px;}
+.field-card .fsample{font-family:monospace;font-size:11px;color:var(--ink);opacity:.8;}
+.pill{
+  display:inline-block;font-size:10px;font-weight:700;padding:2px 8px;border-radius:12px;
+  background:var(--seam-soft);color:var(--seam);text-transform:uppercase;letter-spacing:.05em;
+}
+
+.empty{
+  text-align:center;padding:60px 20px;color:var(--slate);
+}
+.empty .big{font-family:Georgia,serif;font-size:40px;margin-bottom:8px;}
+
+.heatmap{display:grid;gap:3px;}
+.hcell{
+  border-radius:3px;font-size:10px;display:flex;align-items:center;justify-content:center;
+  color:#fff;font-weight:600;min-height:26px;padding:2px;text-align:center;
+}
+.heat-row-label, .heat-col-label{font-size:10px;color:var(--slate);font-weight:600;}
+
+.progress{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:8px;}
+.progress > div{height:100%;background:var(--core);}
+
+.badge-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;}
+.badge{font-size:11px;padding:3px 9px;border-radius:6px;background:var(--core-soft);color:var(--core);font-weight:700;}
+
+@media(max-width:760px){
+  .sidebar{position:fixed;left:0;top:0;height:100vh;z-index:50;width:230px;}
+  .sidebar.collapsed{width:0;padding:0;}
+  .topbar{padding:14px 16px;}
+  .content{padding:14px 16px 40px;}
+  .grid2,.grid3{grid-template-columns:1fr;}
+  thead th, tbody td{padding:7px 8px;}
+}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel" data-presets="react,env">
+const {useState,useMemo,useRef,useEffect,useCallback} = React;
+
+/* ====================== METADATA / PARSING ENGINE ====================== */
+
+function headerB_dedupe(h, i){
+  if(h==null) return `Col${i+1}`;
+  return String(h);
+}
+function dedupeHeaders(arr){
+  const seen={};
+  return arr.map(h=>{
+    if(!seen[h]) { seen[h]=1; return h; }
+    seen[h]++;
+    return `${h} (${seen[h]})`;
+  });
+}
+
+// Classify a column name into a business category using pattern matching.
+function classifyColumn(name, sampleValues){
+  const n = (name||"").toString().trim();
+  const low = n.toLowerCase();
+
+  if(/^part[\s\-_]?\d+/i.test(n)) return {category:"BISAG Part", display:n, group:"part"};
+  if(/^lot[\s\-_]?\d+/i.test(n)) return {category:"Lot", display:n, group:"lot"};
+  if(low.includes("date")) return {category:"Date", display:n, group:"date"};
+  if(low === "sl no" || low === "sl. no" || low==="slno" || low==="s.no" || low==="sno") return {category:"Serial No", display:n, group:"id"};
+  if(low.includes("org") || low.includes("stakeholder") || low.includes("agency")) return {category:"Stakeholder", display:n, group:"stakeholder"};
+  if(low.includes("status")) return {category:"Status", display:n, group:"status"};
+  if(low.includes("categor")) return {category:"Category", display:n, group:"category"};
+  if(low.includes("replacement")) return {category:"Quality Flag", display:n, group:"quality"};
+  if(low.includes("total")) return {category:"Total Metric", display:n, group:"metric"};
+  if(low.includes("report") && (low.includes("number")||low.includes("no"))) return {category:"Report Identifier", display:n, group:"id"};
+  if(low.includes("report")) return {category:"Report Metric", display:n, group:"metric"};
+  if(low.includes("remark") || low.includes("note") || low.includes("reason")) return {category:"Remarks/Text", display:n, group:"text"};
+
+  // infer from sample values
+  const nums = sampleValues.filter(v=>typeof v === "number");
+  const dates = sampleValues.filter(v=>v instanceof Date);
+  if(dates.length > sampleValues.length*0.3) return {category:"Date", display:n, group:"date"};
+  if(nums.length > sampleValues.length*0.5 && sampleValues.length>0) return {category:"Numeric Metric", display:n, group:"metric"};
+
+  return {category:"Unclassified", display:n, group:"unknown"};
+}
+
+const EXPECTED_SHEETS = ["Given by BISAG","Stakeholder Received by GSI","Sent back by GSI","Stakeholder Sent back by GSI"];
+
+// Parse a workbook into structured metadata + row data
+function parseWorkbook(workbook){
+  const sheets = {};
+  const warnings = [];
+  const newFields = [];
+  const allStakeholders = new Set();
+  const allParts = new Set();
+  const allLots = new Set();
+  const allCategories = new Set();
+
+  workbook.SheetNames.forEach(sheetName=>{
+    if(/^chart/i.test(sheetName) || /^pending for sending/i.test(sheetName)) return;
+    const ws = workbook.Sheets[sheetName];
+
+    if(sheetName === "Given by BISAG"){
+      const aoa = XLSX.utils.sheet_to_json(ws, {header:1, raw:true, defval:null});
+      const header = aoa[0] || [];
+      const body = aoa.slice(1).filter(r=> r.some(v=>v!==null && v!==""));
+
+      // Table A: columns 0-9 (Sl No .. total Stakeholders from "F")
+      const headerA = header.slice(0,10).map((h,i)=> h ?? `Col${i+1}`);
+      const tableARows = body
+        .filter(r=> r.slice(1,3).some(v=>v!==null && v!==""))
+        .map(r=>{
+          const o={};
+          headerA.forEach((h,i)=> o[h]=r[i] ?? null);
+          return o;
+        });
+
+      // Table B: starts at column 12 (BISAG PART) onward
+      const startB = header.findIndex(h=> h && /bisag part/i.test(h));
+      let headerB=[], tableBRows=[];
+      if(startB>=0){
+        headerB = dedupeHeaders(header.slice(startB).map((h,i)=> h ?? `Col${i+1}`).map((h,i)=> headerB_dedupe(h,i)));
+        tableBRows = body
+          .filter(r=> r.slice(startB+1).some(v=>v!==null && v!==""))
+          .map(r=>{
+            const o={};
+            headerB.forEach((h,i)=> o[h]=r[startB+i] ?? null);
+            return o;
+          });
+      }
+
+      // Build unified column metadata for Explorer/Quality from BOTH tables, prefixed to avoid clashes
+      const colsA = headerA.map(h=>{
+        const samples = tableARows.map(r=>r[h]).filter(v=>v!==null && v!=="").slice(0,15);
+        return {name:h, ...classifyColumn(h, samples)};
+      });
+      const colsB = headerB.map(h=>{
+        const samples = tableBRows.map(r=>r[h]).filter(v=>v!==null && v!=="").slice(0,15);
+        return {name:h, ...classifyColumn(h, samples)};
+      });
+
+      // populate global metadata sets from table B (parts & orgs)
+      colsB.forEach(c=>{
+        if(c.group==="stakeholder") tableBRows.forEach(r=>{ if(r[c.name]) allStakeholders.add(String(c.name).trim()); });
+        if(c.group==="part") allParts.add(c.name);
+      });
+      // org columns in table B are actual stakeholder names as headers, not values - add them directly
+      colsB.filter(c=> !["part","id"].includes(c.group) && c.group!=="unknown").forEach(c=> allStakeholders.add(c.name));
+      colsB.filter(c=> c.group==="unknown").forEach(c=>{
+        // columns like Gujarat, MECL etc. classify as unknown by name but represent org breakdowns
+        if(/^(gujarat|mecl|jnk|odisha|nmet|baseline|el block|no map)/i.test(c.name)){
+          if(!/no map|baseline|el block/i.test(c.name)) allStakeholders.add(c.name);
+        }
+      });
+
+      // collect new-field entries for genuinely unclassified columns in table A
+      colsA.filter(c=>c.group==="unknown").forEach(c=>{
+        const samples = tableARows.map(r=>r[c.name]).filter(v=>v!==null && v!=="").slice(0,4);
+        if(samples.length) newFields.push({sheet:sheetName, column:c.name, dataType: typeof samples[0]==="number"?"Number":(samples[0] instanceof Date?"Date":"Text"), samples: samples.map(s=>s instanceof Date? s.toLocaleDateString(): String(s)), suggested:c.category});
+      });
+
+      sheets[sheetName] = {
+        name: sheetName,
+        columns: colsA, // primary columns = table A (log of receive dates)
+        rows: tableARows,
+        rowCount: tableARows.length,
+        tableA: {columns:colsA, rows:tableARows},
+        tableB: {columns:colsB, rows:tableBRows}
+      };
+      return;
+    }
+
+    const json = XLSX.utils.sheet_to_json(ws, {defval:null, raw:true});
+    if(json.length === 0){
+      warnings.push(`Sheet "${sheetName}" contains no data rows.`);
+      return;
+    }
+    // gather column names (union across rows, keeps order from first row)
+    const colSet = [];
+    json.forEach(row=>{
+      Object.keys(row).forEach(k=>{ if(!colSet.includes(k) && k!==null && k!=="" && !k.startsWith("__EMPTY")) colSet.push(k); });
+    });
+
+    const columns = colSet.map(colName=>{
+      const samples = json.map(r=>r[colName]).filter(v=>v!==null && v!==undefined && v!=="").slice(0,15);
+      const meta = classifyColumn(colName, samples);
+      if(meta.group === "stakeholder"){
+        json.forEach(r=>{ if(r[colName]) allStakeholders.add(String(r[colName]).trim()); });
+      }
+      if(meta.group === "part") allParts.add(colName);
+      if(meta.group === "lot") allLots.add(colName);
+      if(meta.group === "category"){
+        json.forEach(r=>{ if(r[colName]) allCategories.add(String(r[colName]).trim()); });
+      }
+      if(meta.group === "unknown" && samples.length>0){
+        newFields.push({
+          sheet: sheetName, column: colName, dataType: typeof samples[0]==="number"?"Number":(samples[0] instanceof Date?"Date":"Text"),
+          samples: samples.slice(0,4).map(s=> s instanceof Date ? s.toLocaleDateString() : String(s)),
+          suggested: meta.category
+        });
+      }
+      return {name:colName, ...meta, sampleCount: samples.length};
+    });
+
+    sheets[sheetName] = {name:sheetName, columns, rows: json, rowCount: json.length};
+  });
+
+  EXPECTED_SHEETS.forEach(s=>{
+    if(!sheets[s]) warnings.push(`Expected sheet "${s}" was not found in the uploaded workbook. Continuing with available sheets.`);
+  });
+
+  return {sheets, warnings, newFields,
+    stakeholders:[...allStakeholders].filter(Boolean).sort(),
+    parts:[...allParts].sort((a,b)=>{
+      const na=parseInt(a.replace(/\D/g,""))||0, nb=parseInt(b.replace(/\D/g,""))||0; return na-nb;
+    }),
+    lots:[...allLots].sort((a,b)=>{
+      const na=parseInt(a.replace(/\D/g,""))||0, nb=parseInt(b.replace(/\D/g,""))||0; return na-nb;
+    }),
+    categories:[...allCategories].filter(Boolean).sort()
+  };
+}
+
+/* find a column in a sheet by group, optionally by name fragment */
+function findCol(sheet, group){
+  if(!sheet) return null;
+  const c = sheet.columns.find(c=>c.group===group);
+  return c ? c.name : null;
+}
+function findColLike(sheet, regex){
+  if(!sheet) return null;
+  const c = sheet.columns.find(c=>regex.test(c.name));
+  return c ? c.name : null;
+}
+
+function sum(arr){ return arr.reduce((a,b)=> a + (typeof b==="number"?b:0), 0); }
+function fmtNum(n){ return new Intl.NumberFormat('en-IN').format(Math.round(n)); }
+function fmtDate(d){
+  if(d instanceof Date) return d.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});
+  return d ?? "";
+}
+
+function aggregateMonthly(series){
+  const map = {};
+  series.forEach(p=>{
+    const key = `${p.date.getFullYear()}-${String(p.date.getMonth()+1).padStart(2,'0')}`;
+    map[key] = (map[key]||0) + p.value;
+  });
+  return Object.entries(map).sort((a,b)=>a[0].localeCompare(b[0])).map(([k,v])=>({month:k, value:v}));
+}
+
+function monthLabel(key){
+  const [y,m] = key.split('-');
+  const d = new Date(Number(y), Number(m)-1, 1);
+  return d.toLocaleDateString('en-IN',{month:'short', year:'2-digit'});
+}
+
+function buildCumulative(monthlyA, monthlyB){
+  const months = [...new Set([...monthlyA.map(m=>m.month), ...monthlyB.map(m=>m.month)])].sort();
+  const mapA = Object.fromEntries(monthlyA.map(m=>[m.month,m.value]));
+  const mapB = Object.fromEntries(monthlyB.map(m=>[m.month,m.value]));
+  let cumA=0, cumB=0;
+  return months.map(m=>{
+    cumA += mapA[m]||0;
+    cumB += mapB[m]||0;
+    return {month:m, received:cumA, sentBack:cumB};
+  });
+}
+
+/* ====================== DERIVED ANALYTICS ====================== */
+function buildAnalytics(meta){
+  if(!meta) return null;
+  const sheets = meta.sheets;
+
+  const given = sheets["Given by BISAG"];
+  const stkRecv = sheets["Stakeholder Received by GSI"];
+  const sentBack = sheets["Sent back by GSI"];
+  const stkSent = sheets["Stakeholder Sent back by GSI"];
+
+  // ---- Totals ----
+  let totalGsiReports = 0, totalBisagParts = 0, totalLots=0, totalReturned=0, totalReplacements=0;
+  let timeSeries = []; // {date, value}
+  let sentBackSeries = []; // {date, value}
+
+  if(given){
+    const gsiCol = findColLike(given, /gsi report/i);
+    const dateCol = findCol(given,"date");
+    given.rows.forEach(r=>{
+      const v = gsiCol ? r[gsiCol] : null;
+      if(typeof v === "number") totalGsiReports += v;
+      if(dateCol && r[dateCol] instanceof Date && typeof v === "number"){
+        timeSeries.push({date:r[dateCol], value:v});
+      }
+    });
+    // total of BISAG part columns
+    const partCols = given.columns.filter(c=>c.group==="part").map(c=>c.name);
+    given.rows.forEach(r=>{
+      partCols.forEach(p=>{ if(typeof r[p]==="number") totalBisagParts += r[p]; });
+    });
+  }
+
+  if(sentBack){
+    const repCol = findColLike(sentBack, /report number/i) || findCol(sentBack,"metric");
+    const dateCol = findCol(sentBack,"date") || findColLike(sentBack,/sending date/i);
+    sentBack.rows.forEach(r=>{
+      totalReturned += 1;
+      const qf = sentBack.columns.find(c=>c.group==="quality");
+      if(qf && r[qf.name]) totalReplacements += 1;
+      const v = repCol ? r[repCol] : null;
+      if(dateCol && r[dateCol] instanceof Date && typeof v === "number"){
+        sentBackSeries.push({date:r[dateCol], value:v});
+      }
+    });
+  }
+
+  // Stakeholder contributions (received)
+  let stakeholderReceived = [];
+  if(stkRecv){
+    const orgCol = findCol(stkRecv,"stakeholder");
+    const totalCol = stkRecv.columns.find(c=> c.name.toLowerCase()==="total")?.name || findCol(stkRecv,"metric");
+    stkRecv.rows.forEach(r=>{
+      stakeholderReceived.push({org: orgCol? r[orgCol]:"Unknown", total: totalCol? (r[totalCol]||0) : 0});
+    });
+  }
+
+  // Stakeholder contributions (sent back / by lot)
+  let stakeholderSent = [];
+  let lotTotals = {}; // lot -> sum across stakeholders
+  if(stkSent){
+    const orgCol = findCol(stkSent,"stakeholder");
+    const totalCol = stkSent.columns.find(c=> c.name.toLowerCase()==="total")?.name || findCol(stkSent,"metric");
+    const lotCols = stkSent.columns.filter(c=>c.group==="lot").map(c=>c.name);
+    stkSent.rows.forEach(r=>{
+      stakeholderSent.push({org: orgCol? r[orgCol]:"Unknown", total: totalCol? (r[totalCol]||0):0});
+      lotCols.forEach(l=>{
+        const v = r[l];
+        if(typeof v === "number"){ lotTotals[l] = (lotTotals[l]||0) + v; }
+      });
+    });
+  }
+
+  // BISAG part totals (from "Given by BISAG" sheet's part columns)
+  let partTotals = {};
+  if(given){
+    const partCols = given.columns.filter(c=>c.group==="part").map(c=>c.name);
+    const stkCols = given.columns.filter(c=>c.group==="stakeholder").map(c=>c.name);
+    given.rows.forEach(r=>{
+      partCols.forEach(p=>{ if(typeof r[p]==="number") partTotals[p] = (partTotals[p]||0)+r[p]; });
+    });
+  }
+  // also from stkRecv (more complete part breakdown)
+  let partTotalsFromStk = {};
+  if(stkRecv){
+    const partCols = stkRecv.columns.filter(c=>c.group==="part").map(c=>c.name);
+    stkRecv.rows.forEach(r=>{
+      partCols.forEach(p=>{ if(typeof r[p]==="number") partTotalsFromStk[p] = (partTotalsFromStk[p]||0)+r[p]; });
+    });
+  }
+  if(Object.keys(partTotalsFromStk).length) partTotals = partTotalsFromStk;
+
+  // Replacement reasons (categories) from "Sent back by GSI"
+  let categoryCounts = {};
+  if(sentBack){
+    const catCol = sentBack.columns.find(c=>c.group==="text" || c.group==="category");
+    if(catCol){
+      sentBack.rows.forEach(r=>{
+        const v = r[catCol.name];
+        if(v){ const k=String(v).trim(); categoryCounts[k]=(categoryCounts[k]||0)+1; }
+      });
+    }
+  }
+
+  // Stakeholder x Part heatmap data
+  let heatmapStk = [], heatmapParts = [], heatmapData = [];
+  if(stkRecv){
+    const orgCol = findCol(stkRecv,"stakeholder");
+    const partCols = stkRecv.columns.filter(c=>c.group==="part").map(c=>c.name);
+    heatmapParts = partCols;
+    stkRecv.rows.forEach(r=>{
+      const org = orgCol? r[orgCol] : "Unknown";
+      heatmapStk.push(org);
+      heatmapData.push(partCols.map(p=> typeof r[p]==="number" ? r[p] : 0));
+    });
+  }
+
+  // time series sorted
+  timeSeries.sort((a,b)=> a.date - b.date);
+  sentBackSeries.sort((a,b)=> a.date - b.date);
+
+  const monthlyReceived = aggregateMonthly(timeSeries);
+  const monthlySentBack = aggregateMonthly(sentBackSeries);
+  const cumulative = buildCumulative(monthlyReceived, monthlySentBack);
+
+  const totalStakeholders = meta.stakeholders.length;
+  const totalLotsCount = meta.lots.length;
+  const totalParts = meta.parts.length;
+
+  const totalSentBackCount = sentBack ? sentBack.rowCount : 0;
+  const completionPct = totalGsiReports>0 ? Math.min(100,(  (totalGsiReports-totalSentBackCount) / totalGsiReports )*100) : null;
+
+  return {
+    totalGsiReports, totalBisagParts, totalReturned: totalSentBackCount, totalReplacements,
+    totalStakeholders, totalLots: totalLotsCount, totalParts,
+    completionPct,
+    timeSeries, stakeholderReceived, stakeholderSent, lotTotals, partTotals, categoryCounts,
+    heatmapStk, heatmapParts, heatmapData,
+    sentBackSeries, monthlyReceived, monthlySentBack, cumulative
+  };
+}
+
+/* Build flat "explorer" rows: union of all sheets, prefixed with sheet name */
+function buildExplorerRows(meta){
+  if(!meta) return {rows:[], columns:[]};
+  let columns = [{name:"__sheet", display:"Sheet", group:"meta"}];
+  let rows = [];
+  Object.values(meta.sheets).forEach(sheet=>{
+    sheet.columns.forEach(c=>{
+      if(!columns.find(x=>x.name===c.name)) columns.push(c);
+    });
+  });
+  Object.values(meta.sheets).forEach(sheet=>{
+    sheet.rows.forEach(r=>{
+      let row = {__sheet: sheet.name};
+      columns.forEach(c=>{ if(c.name!=="__sheet") row[c.name] = r[c.name] ?? null; });
+      rows.push(row);
+    });
+  });
+  return {rows, columns};
+}
+
+/* ====================== CHART COMPONENTS ====================== */
+function ChartCanvas({type, data, options, height}){
+  const ref = useRef(null);
+  const chartRef = useRef(null);
+  useEffect(()=>{
+    if(!ref.current) return;
+    if(chartRef.current) chartRef.current.destroy();
+    chartRef.current = new Chart(ref.current.getContext('2d'), {type, data, options});
+    return ()=>{ if(chartRef.current) chartRef.current.destroy(); };
+  }, [JSON.stringify(data), JSON.stringify(options), type]);
+  return <div className="chart-wrap" style={height?{height}:{}}><canvas ref={ref}></canvas></div>;
+}
+
+const PALETTE = ["#2f5d4f","#c8503a","#b48a2e","#5b7d99","#7a5c8e","#3a7d5c","#9c5b4a","#48707a","#a4763a","#6c6e8a"];
+
+/* ====================== APP ====================== */
+function App(){
+  const [meta, setMeta] = useState(null);
+  const [analytics, setAnalytics] = useState(null);
+  const [explorer, setExplorer] = useState({rows:[],columns:[]});
+  const [tab, setTab] = useState("summary");
+  const [dark, setDark] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [fileName, setFileName] = useState(null);
+  const fileInput = useRef(null);
+
+  useEffect(()=>{ document.body.classList.toggle('dark', dark); }, [dark]);
+
+  const loadDefault = useCallback(async ()=>{
+    // Placeholder default data baked in so dashboard isn't empty on first load
+    setMeta(null);
+  },[]);
+
+  const handleFile = (e)=>{
+    const file = e.target.files[0];
+    if(!file) return;
+    setFileName(file.name);
+    const reader = new FileReader();
+    reader.onload = (evt)=>{
+      const data = new Uint8Array(evt.target.result);
+      const wb = XLSX.read(data, {type:'array', cellDates:true});
+      const parsed = parseWorkbook(wb);
+      setMeta(parsed);
+      setAnalytics(buildAnalytics(parsed));
+      setExplorer(buildExplorerRows(parsed));
+    };
+    reader.readAsArrayBuffer(file);
+  };
+
+  const tabs = [
+    {id:"summary", label:"Executive Summary"},
+    {id:"sheets", label:"Sheets View"},
+    {id:"analysis", label:"Analysis"},
+    {id:"pending", label:"Pending Analysis"},
+    {id:"explorer", label:"Data Explorer"},
+    {id:"quality", label:"Quality & Monitoring"},
+  ];
+
+  return (
+    <div className="app">
+      <aside className={"sidebar"+(sidebarOpen?"":" collapsed")}>
+        <div className="brand">
+          <div className="mark">N</div>
+          <div className="name">NGDR Tracker<small>Exploration Report Lots</small></div>
+        </div>
+        <nav className="nav">
+          {tabs.map((t,i)=>(
+            <button key={t.id} className={tab===t.id?"active":""} onClick={()=>setTab(t.id)}>
+              <span className="num">{i+1}</span>
+              <span className="nav-label">{t.label}</span>
+            </button>
+          ))}
+        </nav>
+        <div className="sidebar-foot">
+          <button className="toggle-btn" onClick={()=>setSidebarOpen(s=>!s)} title="Toggle sidebar">
+            {sidebarOpen ? "\u00AB" : "\u00BB"}
+          </button>
+        </div>
+      </aside>
+
+      <div className="main">
+        <header className="topbar">
+          <div>
+            <h1>{meta ? "NGDR Exploration Report — Lot Status" : "NGDR Exploration Report — Lot Status"}</h1>
+            <div className="sub">{(fileName && meta) ? `Source: ${fileName} — ${Object.keys(meta.sheets).length} sheet(s) detected` : "Upload an Excel workbook to begin"}</div>
+          </div>
+          <div className="topbar-actions">
+            <button className="btn" onClick={()=>setDark(d=>!d)}>{dark?"☀ Light":"🌙 Dark"}</button>
+            <button className="btn accent" onClick={()=>fileInput.current.click()}>⬆ Upload Excel</button>
+            <input ref={fileInput} type="file" accept=".xlsx,.xls" onChange={handleFile}/>
+          </div>
+        </header>
+
+        <div className="content">
+          {!meta && <EmptyState onUpload={()=>fileInput.current.click()} />}
+          {meta && meta.warnings.length>0 && (
+            <div className="banner">
+              <b>⚠ Notice:</b>
+              <div>{meta.warnings.map((w,i)=>(<div key={i}>{w}</div>))}</div>
+            </div>
+          )}
+          {meta && tab==="summary" && <Summary meta={meta} analytics={analytics} />}
+          {meta && tab==="sheets" && <SheetsView meta={meta} />}
+          {meta && tab==="analysis" && <Analysis meta={meta} analytics={analytics} />}
+          {meta && tab==="pending" && <PendingAnalysis meta={meta} analytics={analytics} />}
+          {meta && tab==="explorer" && <Explorer meta={meta} explorer={explorer} />}
+          {meta && tab==="quality" && <Quality meta={meta} analytics={analytics} />}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- SHEETS VIEW (Page: per-sheet detail tables) ---------- */
+function SheetsView({meta}){
+  const sheetNames = Object.keys(meta.sheets);
+  const [active, setActive] = useState(sheetNames[0]);
+
+  useEffect(()=>{ if(!sheetNames.includes(active)) setActive(sheetNames[0]); }, [sheetNames.join(",")]);
+
+  const sheet = meta.sheets[active];
+
+  return (
+    <div>
+      <div className="subtabs">
+        {sheetNames.map(s=>(
+          <button key={s} className={active===s?"active":""} onClick={()=>setActive(s)}>{s}</button>
+        ))}
+      </div>
+      {sheet && <SheetDetail sheet={sheet} />}
+    </div>
+  );
+}
+
+function SheetDetail({sheet}){
+  const name = sheet.name;
+  if(name === "Given by BISAG") return <GivenByBisagTable sheet={sheet} />;
+  if(name === "Stakeholder Received by GSI" || name === "Stakeholder Sent back by GSI") return <StakeholderBreakdownTable sheet={sheet} />;
+  if(name === "Sent back by GSI") return <SentBackTable sheet={sheet} />;
+  return <GenericSheetTable sheet={sheet} />;
+}
+
+/* 1. Given by BISAG: Date, BISAG Part, GSI Report, Stakeholder Reports, Total (=GSI+Stakeholder), plus stakeholder org part-columns shown as a breakdown */
+function GivenByBisagTable({sheet}){
+  const hasTableB = sheet.tableB && sheet.tableB.rows.length>0;
+
+  if(hasTableB){
+    return <GivenByBisagDual sheet={sheet} />;
+  }
+
+  // fallback: old single-table layout
+  const dateCol = findCol(sheet,"date") || findColLike(sheet,/receive date/i);
+  const partCol = findColLike(sheet,/bisag part/i);
+  const gsiCol = findColLike(sheet,/gsi report/i);
+  const stkCol = findColLike(sheet,/stakeholder report/i);
+  const lotCol = findColLike(sheet,/bisag lot/i);
+  const orgCols = sheet.columns.filter(c=>c.group==="stakeholder").map(c=>c.name);
+  const otherCatCols = sheet.columns.filter(c=>!["id","date","part","metric","stakeholder"].includes(c.group) && c.name!==lotCol && c.name!==gsiCol && c.name!==stkCol);
+
+  const rows = sheet.rows.map(r=>{
+    const gsi = typeof r[gsiCol]==="number" ? r[gsiCol] : 0;
+    const stk = typeof r[stkCol]==="number" ? r[stkCol] : 0;
+    const total = gsi+stk;
+    const orgBreakdown = orgCols.map(o=>({org:o, value: typeof r[o]==="number"? r[o] : null})).filter(x=>x.value!=null);
+    const otherBreakdown = otherCatCols.map(o=>({label:o.name, value:r[o.name]})).filter(x=>x.value!=null && x.value!=="");
+    return { date: r[dateCol], part: r[partCol], lot: r[lotCol], gsi, stk, total, orgBreakdown, otherBreakdown };
+  });
+
+  const grandGsi = sum(rows.map(r=>r.gsi));
+  const grandStk = sum(rows.map(r=>r.stk));
+
+  return (
+    <div className="panel">
+      <h3>Given by BISAG — Reports Received per Date / Part</h3>
+      <p className="desc">For each entry: Receive Date, BISAG Part, GSI Report count, Stakeholder Reports count, and their sum. Org-wise breakdown shown where present.</p>
+      <div className="badge-row" style={{marginBottom:14}}>
+        <span className="badge">Total GSI Reports: {fmtNum(grandGsi)}</span>
+        <span className="badge">Total Stakeholder Reports: {fmtNum(grandStk)}</span>
+        <span className="badge">Grand Total: {fmtNum(grandGsi+grandStk)}</span>
+        <span className="badge">Entries: {rows.length}</span>
+      </div>
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              {lotCol && <th>BISAG Lot</th>}
+              <th>BISAG Part</th>
+              <th>GSI Report</th>
+              <th>Stakeholder Reports</th>
+              <th>Total (GSI + Stakeholder)</th>
+              <th>Breakdown</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r,i)=>(
+              <tr key={i}>
+                <td>{r.date instanceof Date ? fmtDate(r.date) : (r.date ?? "—")}</td>
+                {lotCol && <td>{r.lot ?? ""}</td>}
+                <td>{r.part ?? "—"}</td>
+                <td className="cell-num">{r.gsi? fmtNum(r.gsi) : (r.gsi===0 && (r.orgBreakdown.length||r.otherBreakdown.length) ? "0" : "—")}</td>
+                <td className="cell-num">{r.stk? fmtNum(r.stk) : "—"}</td>
+                <td className="cell-num"><b>{fmtNum(r.total)}</b></td>
+                <td style={{whiteSpace:'normal', minWidth:220}}>
+                  {r.orgBreakdown.map(b=>(
+                    <span className="badge" key={b.org} style={{marginRight:4, marginBottom:4}}>{b.org}: {fmtNum(b.value)}</span>
+                  ))}
+                  {r.otherBreakdown.map(b=>(
+                    <span className="badge" key={b.label} style={{marginRight:4, marginBottom:4, background:'var(--seam-soft)', color:'var(--seam)'}}>{b.label}: {fmtNum(b.value)}</span>
+                  ))}
+                  {!r.orgBreakdown.length && !r.otherBreakdown.length && "—"}
+                </td>
+              </tr>
+            ))}
+            {!rows.length && <tr><td colSpan={7}><NoData/></td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+/* New dual-table layout: Table A = receive-date log, Table B = BISAG Part x Org matrix */
+function GivenByBisagDual({sheet}){
+  const A = sheet.tableA;
+  const B = sheet.tableB;
+
+  const dateCol = A.columns.find(c=>c.group==="date")?.name || A.columns.find(c=>/receive date/i.test(c.name))?.name;
+  const gsiCol = A.columns.find(c=>/^gsi report$/i.test(c.name))?.name;
+  const stkCol = A.columns.find(c=>/stakeholder('s)? (no of )?reports?/i.test(c.name))?.name;
+  const lotCol = A.columns.find(c=>/bisag lots?/i.test(c.name))?.name;
+  const totalRepCol = A.columns.find(c=>/^total reports?$/i.test(c.name))?.name;
+  const totalStkCol = A.columns.find(c=>/^total stakeholder reports?$/i.test(c.name))?.name;
+
+  const rowsA = A.rows.map(r=>{
+    const gsi = typeof r[gsiCol]==="number" ? r[gsiCol] : null;
+    const stk = typeof r[stkCol]==="number" ? r[stkCol] : null;
+    const total = (gsi??0) + (stk??0);
+    return {date:r[dateCol], gsi, stk, total, lot:r[lotCol]};
+  });
+  const grandGsi = sum(rowsA.map(r=>r.gsi||0));
+  const grandStk = sum(rowsA.map(r=>r.stk||0));
+
+  // Table B: BISAG PART column + org/category columns
+  const partCol = B.columns.find(c=>c.group==="part" || /bisag part/i.test(c.name))?.name || B.columns[0]?.name;
+  const orgCols = B.columns.filter(c=>c.name!==partCol);
+  const colTotals = {};
+  orgCols.forEach(c=>{ colTotals[c.name] = sum(B.rows.map(r=> typeof r[c.name]==="number"? r[c.name]:0)); });
+  const activeOrgCols = orgCols.filter(c=>colTotals[c.name]>0);
+  const grandPartTotal = sum(Object.values(colTotals));
+
+  return (
+    <div>
+      <div className="panel" style={{marginBottom:18}}>
+        <h3>Given by BISAG — Reports Received Log</h3>
+        <p className="desc">Receive Date, GSI Report count, Stakeholder Report count, and their sum per entry.</p>
+        <div className="badge-row" style={{marginBottom:14}}>
+          <span className="badge">Total GSI Reports: {fmtNum(grandGsi)}</span>
+          <span className="badge">Total Stakeholder Reports: {fmtNum(grandStk)}</span>
+          <span className="badge">Grand Total: {fmtNum(grandGsi+grandStk)}</span>
+          <span className="badge">Entries: {rowsA.length}</span>
+        </div>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Receive Date</th>
+                <th>GSI Report</th>
+                <th>Stakeholder Reports</th>
+                <th>Total (GSI + Stakeholder)</th>
+                {lotCol && <th>BISAG Lots</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {rowsA.map((r,i)=>(
+                <tr key={i}>
+                  <td>{r.date instanceof Date ? fmtDate(r.date) : (r.date ?? "—")}</td>
+                  <td className="cell-num">{r.gsi!=null? fmtNum(r.gsi) : "—"}</td>
+                  <td className="cell-num">{r.stk!=null? fmtNum(r.stk) : "—"}</td>
+                  <td className="cell-num"><b>{fmtNum(r.total)}</b></td>
+                  {lotCol && <td>{r.lot ?? ""}</td>}
+                </tr>
+              ))}
+              {!rowsA.length && <tr><td colSpan={5}><NoData/></td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="panel">
+        <h3>Given by BISAG — BISAG Part × Organisation Matrix</h3>
+        <p className="desc">For each BISAG Part, the number of reports attributed to each organisation / category column.</p>
+        <div className="badge-row" style={{marginBottom:14}}>
+          <span className="badge">BISAG Parts: {B.rows.length}</span>
+          <span className="badge">Grand Total: {fmtNum(grandPartTotal)}</span>
+        </div>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>{partCol}</th>
+                {activeOrgCols.map(c=><th key={c.name}>{c.name}</th>)}
+                <th>Row Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {B.rows.map((r,i)=>{
+                const rowTotal = sum(activeOrgCols.map(c=> typeof r[c.name]==="number"? r[c.name]:0));
+                return (
+                  <tr key={i}>
+                    <td><b>{r[partCol] ?? "—"}</b></td>
+                    {activeOrgCols.map(c=>(
+                      <td key={c.name} className="cell-num">{typeof r[c.name]==="number"? fmtNum(r[c.name]) : "—"}</td>
+                    ))}
+                    <td className="cell-num"><b>{fmtNum(rowTotal)}</b></td>
+                  </tr>
+                );
+              })}
+              {!B.rows.length && <tr><td colSpan={activeOrgCols.length+2}><NoData/></td></tr>}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td><b>Column Total</b></td>
+                {activeOrgCols.map(c=><td key={c.name} className="cell-num"><b>{fmtNum(colTotals[c.name])}</b></td>)}
+                <td className="cell-num"><b>{fmtNum(grandPartTotal)}</b></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* 2 & 4. Stakeholder Received by GSI / Stakeholder Sent back by GSI:
+   Org Name, Total, and Part-N / Lot-N breakdown columns */
+function StakeholderBreakdownTable({sheet}){
+  const orgCol = findCol(sheet,"stakeholder") || findColLike(sheet,/org name/i);
+  const totalCol = sheet.columns.find(c=>c.name.toLowerCase()==="total")?.name;
+  const breakdownCols = sheet.columns.filter(c=>c.group==="part"||c.group==="lot").map(c=>c.name);
+  const breakdownLabel = breakdownCols.some(c=>/^lot/i.test(c)) ? "Lot" : "Part";
+
+  const rows = sheet.rows.map(r=>{
+    const breakdown = breakdownCols.map(c=>({col:c, value:r[c]})).filter(x=> typeof x.value==="number" && x.value>0);
+    return {org: r[orgCol], total: r[totalCol], breakdown};
+  });
+
+  const grandTotal = sum(rows.map(r=> typeof r.total==="number"? r.total:0));
+  // column-wise totals across all orgs
+  const colTotals = {};
+  breakdownCols.forEach(c=>{
+    colTotals[c] = sum(sheet.rows.map(r=> typeof r[c]==="number"? r[c]:0));
+  });
+  const activeBreakdownCols = breakdownCols.filter(c=>colTotals[c]>0);
+
+  return (
+    <div className="panel">
+      <h3>{sheet.name} — Organisation-wise Totals &amp; {breakdownLabel} Breakdown</h3>
+      <p className="desc">Each stakeholder organisation's total report count, with the {breakdownLabel.toLowerCase()}-wise breakdown shown as badges. Column totals across all organisations are shown beneath the table.</p>
+      <div className="badge-row" style={{marginBottom:14}}>
+        <span className="badge">Organisations: {rows.length}</span>
+        <span className="badge">Grand Total (sum of "Total" column): {fmtNum(grandTotal)}</span>
+        <span className="badge">{breakdownLabel}s with data: {activeBreakdownCols.length}</span>
+      </div>
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Organisation</th>
+              <th>Total Reports</th>
+              <th>{breakdownLabel}-wise Breakdown</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r,i)=>(
+              <tr key={i}>
+                <td><b>{r.org}</b></td>
+                <td className="cell-num">{typeof r.total==="number"? fmtNum(r.total) : "—"}</td>
+                <td style={{whiteSpace:'normal', minWidth:300}}>
+                  {r.breakdown.length ? r.breakdown.map(b=>(
+                    <span className="badge" key={b.col} style={{marginRight:4, marginBottom:4}}>{b.col}: {fmtNum(b.value)}</span>
+                  )) : "—"}
+                </td>
+              </tr>
+            ))}
+            {!rows.length && <tr><td colSpan={3}><NoData/></td></tr>}
+          </tbody>
+        </table>
+      </div>
+
+      <h3 style={{marginTop:20}}>{breakdownLabel}-wise Grand Totals (all organisations combined)</h3>
+      <div className="badge-row" style={{marginTop:8}}>
+        {activeBreakdownCols.map((c,i)=>(
+          <span className="badge" key={c} style={{background:PALETTE[i%PALETTE.length]+"22", color:PALETTE[i%PALETTE.length]}}>{c}: {fmtNum(colTotals[c])}</span>
+        ))}
+        {!activeBreakdownCols.length && <NoData/>}
+      </div>
+    </div>
+  );
+}
+
+/* 3. Sent back by GSI: Sending Date, Report Number, Replacement needed flag, Category/Reason */
+function SentBackTable({sheet}){
+  const dateCol = findCol(sheet,"date") || findColLike(sheet,/sending date/i);
+  const repCol = findColLike(sheet,/report number/i);
+  const replCol = sheet.columns.find(c=>c.group==="quality")?.name || findColLike(sheet,/replacement/i);
+  const otherCols = sheet.columns.filter(c=> ![dateCol,repCol,replCol, sheet.columns.find(c=>c.group==="id")?.name].includes(c.name) );
+
+  const rows = sheet.rows;
+  const totalReports = rows.length;
+  const replacementCount = rows.filter(r=> r[replCol]!=null && r[replCol]!=="").length;
+
+  return (
+    <div className="panel">
+      <h3>Sent back by GSI — Returned Reports</h3>
+      <p className="desc">Each report sent back, with sending date, report number, and whether a replacement was needed (including the reason/category if specified).</p>
+      <div className="badge-row" style={{marginBottom:14}}>
+        <span className="badge">Total Sent Back: {fmtNum(totalReports)}</span>
+        <span className="badge" style={{background:'var(--seam-soft)', color:'var(--seam)'}}>Replacements Needed: {fmtNum(replacementCount)}</span>
+      </div>
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Sending Date</th>
+              <th>Report Number</th>
+              <th>Replacement Needed</th>
+              {otherCols.filter(c=>c.name!==dateCol && c.name!==repCol).map(c=><th key={c.name}>{c.display||c.name}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r,i)=>(
+              <tr key={i}>
+                <td>{r[dateCol] instanceof Date ? fmtDate(r[dateCol]) : (r[dateCol] ?? "—")}</td>
+                <td className="cell-num">{typeof r[repCol]==="number"? fmtNum(r[repCol]) : (r[repCol]??"—")}</td>
+                <td>{r[replCol]!=null && r[replCol]!=="" ? <span className="pill">Yes</span> : "No"}</td>
+                {otherCols.filter(c=>c.name!==dateCol && c.name!==repCol).map(c=>{
+                  let v = r[c.name];
+                  if(v instanceof Date) v = fmtDate(v);
+                  return <td key={c.name}>{v ?? "—"}</td>;
+                })}
+              </tr>
+            ))}
+            {!rows.length && <tr><td colSpan={3}><NoData/></td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+/* Fallback generic sheet table for any unrecognised sheet */
+function GenericSheetTable({sheet}){
+  return (
+    <div className="panel">
+      <h3>{sheet.name}</h3>
+      <p className="desc">{sheet.rowCount} row(s) × {sheet.columns.length} column(s).</p>
+      <div className="table-wrap">
+        <table>
+          <thead><tr>{sheet.columns.map(c=><th key={c.name}>{c.display||c.name}</th>)}</tr></thead>
+          <tbody>
+            {sheet.rows.map((r,i)=>(
+              <tr key={i}>{sheet.columns.map(c=>{
+                let v = r[c.name];
+                if(v instanceof Date) v = fmtDate(v);
+                const isNum = typeof v==="number";
+                return <td key={c.name} className={isNum?"cell-num":""}>{v==null?"—":(isNum?fmtNum(v):String(v))}</td>;
+              })}</tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function EmptyState({onUpload}){
+  return (
+    <div className="empty panel">
+      <div className="big">⛏</div>
+      <h2 style={{fontFamily:'Georgia, serif', margin:'0 0 8px'}}>No workbook loaded</h2>
+      <p style={{maxWidth:480, margin:'0 auto 18px', fontSize:14, color:'var(--slate)'}}>
+        Upload the NGDR exploration report lots workbook (.xlsx) — sheets such as
+        "Given by BISAG", "Stakeholder Received by GSI", "Sent back by GSI" and
+        "Stakeholder Sent back by GSI" will be detected automatically, along with any
+        new Lot, Part, stakeholder, or category columns.
+      </p>
+      <button className="btn primary" onClick={onUpload}>⬆ Upload Excel Workbook</button>
+    </div>
+  );
+}
+
+/* ---------- PAGE 1: EXECUTIVE SUMMARY ---------- */
+function Summary({meta, analytics}){
+  const a = analytics;
+  const pendingPct = a.completionPct!=null ? (100 - a.completionPct) : null;
+
+  // status distribution: completed vs returned vs replacements
+  const statusData = {
+    labels:["Processed (retained)","Sent back to GSI","Of which replacements"],
+    datasets:[{
+      data:[Math.max(0,a.totalGsiReports - a.totalReturned), a.totalReturned, a.totalReplacements],
+      backgroundColor:[PALETTE[0],PALETTE[1],PALETTE[2]],
+      borderWidth:0
+    }]
+  };
+
+  // stakeholder contribution (received)
+  const stkSorted = [...a.stakeholderReceived].sort((x,y)=>y.total-x.total).slice(0,10);
+  const stkData = {
+    labels: stkSorted.map(s=>s.org),
+    datasets:[{label:"Reports Received", data:stkSorted.map(s=>s.total), backgroundColor:PALETTE[0]}]
+  };
+
+  // trend
+  const trendData = {
+    labels: a.timeSeries.map(p=>fmtDate(p.date)),
+    datasets:[{label:"GSI Reports (cumulative entries)", data:a.timeSeries.map(p=>p.value), borderColor:PALETTE[1], backgroundColor:PALETTE[1]+"33", fill:true, tension:.3}]
+  };
+
+  const topStakeholder = stkSorted[0];
+  const totalStkReceived = sum(a.stakeholderReceived.map(s=>s.total));
+
+  return (
+    <div>
+      <div className="kpi-grid">
+        <Kpi label="Total GSI Reports" value={fmtNum(a.totalGsiReports)} />
+        <Kpi label="Reports Sent Back" value={fmtNum(a.totalReturned)} alt />
+        <Kpi label="Replacements Issued" value={fmtNum(a.totalReplacements)} alt />
+        <Kpi label="Stakeholders" value={meta.stakeholders.length} sub={meta.stakeholders.slice(0,3).join(", ")+(meta.stakeholders.length>3?"…":"")} />
+        <Kpi label="Lots Tracked" value={meta.lots.length} sub={meta.lots.length? `${meta.lots[0]} – ${meta.lots[meta.lots.length-1]}`:""} />
+        <Kpi label="BISAG Parts" value={meta.parts.length} sub={meta.parts.length? `${meta.parts[0]} – ${meta.parts[meta.parts.length-1]}`:""} />
+        <Kpi label="Completion %" value={a.completionPct!=null? a.completionPct.toFixed(1)+"%":"—"} />
+        <Kpi label="Pending %" value={pendingPct!=null? pendingPct.toFixed(1)+"%":"—"} alt />
+      </div>
+
+      <div className="grid2">
+        <div className="panel">
+          <h3>Inbound Report Trend</h3>
+          <p className="desc">GSI report counts over time, from "Given by BISAG".</p>
+          {a.timeSeries.length ? <ChartCanvas type="line" data={trendData} options={{responsive:true,maintainAspectRatio:false, plugins:{legend:{display:false}}}} /> : <NoData/>}
+        </div>
+        <div className="panel">
+          <h3>Status Distribution</h3>
+          <p className="desc">Where reports currently stand.</p>
+          <ChartCanvas type="doughnut" data={statusData} options={{responsive:true,maintainAspectRatio:false, plugins:{legend:{position:'bottom', labels:{boxWidth:12,font:{size:11}}}}}} />
+        </div>
+      </div>
+
+      <div className="grid2">
+        <div className="panel">
+          <h3>Top Stakeholder Contributions</h3>
+          <p className="desc">Total reports received per stakeholder organisation.</p>
+          {stkSorted.length ? <ChartCanvas type="bar" data={stkData} options={{responsive:true,maintainAspectRatio:false, indexAxis:'y', plugins:{legend:{display:false}}}} /> : <NoData/>}
+        </div>
+        <div className="panel">
+          <h3>Executive Insights</h3>
+          <p className="desc">Auto-generated from the current dataset.</p>
+          <ul className="insight-list">
+            {topStakeholder && <li><span className="tag">Top Performer</span><span><b>{topStakeholder.org}</b> leads stakeholder contributions with {fmtNum(topStakeholder.total)} reports received ({totalStkReceived? ((topStakeholder.total/totalStkReceived)*100).toFixed(1):0}% of stakeholder total).</span></li>}
+            {a.totalReturned>0 && <li><span className="tag warn">Returns</span><span>{fmtNum(a.totalReturned)} report(s) have been sent back by GSI, of which {fmtNum(a.totalReplacements)} required replacement.</span></li>}
+            {a.completionPct!=null && <li><span className="tag">Completion</span><span>Overall completion stands at <b>{a.completionPct.toFixed(1)}%</b>, with {pendingPct.toFixed(1)}% pending across {meta.lots.length} tracked lots.</span></li>}
+            <li><span className="tag">Coverage</span><span>Dataset spans {meta.stakeholders.length} stakeholder organisation(s), {meta.parts.length} BISAG part(s) and {meta.lots.length} lot(s).</span></li>
+            {meta.newFields.length>0 && <li><span className="tag warn">New Fields</span><span>{meta.newFields.length} unclassified column(s) detected — see Quality &amp; Monitoring tab.</span></li>}
+          </ul>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Kpi({label, value, sub, alt, bad}){
+  return (
+    <div className={"kpi"+(alt?" alt":"")}>
+      <div className="label">{label}</div>
+      <div className="value">{value}</div>
+      {sub && <div className="delta">{sub}</div>}
+    </div>
+  );
+}
+function NoData(){ return <div style={{padding:'40px 0', textAlign:'center', color:'var(--slate)', fontSize:13}}>No data available for this view.</div>; }
+
+/* ---------- PAGE 2: ANALYSIS ---------- */
+function Analysis({meta, analytics}){
+  const a = analytics;
+  const [sub, setSub] = useState("time");
+
+  // Lot analysis
+  const lotEntries = Object.entries(a.lotTotals).sort((x,y)=>{
+    const na=parseInt(x[0].replace(/\D/g,""))||0, nb=parseInt(y[0].replace(/\D/g,""))||0; return na-nb;
+  });
+  const lotData = {
+    labels: lotEntries.map(e=>e[0]),
+    datasets:[{label:"Reports sent back per lot", data: lotEntries.map(e=>e[1]), backgroundColor: PALETTE[1]}]
+  };
+
+  // Part analysis
+  const partEntries = Object.entries(a.partTotals).sort((x,y)=>{
+    const na=parseInt(x[0].replace(/\D/g,""))||0, nb=parseInt(y[0].replace(/\D/g,""))||0; return na-nb;
+  });
+  const partData = {
+    labels: partEntries.map(e=>e[0]),
+    datasets:[{label:"Reports received per BISAG part", data: partEntries.map(e=>e[1]), backgroundColor: PALETTE[0]}]
+  };
+
+  // Stakeholder comparison: received vs sent back
+  const orgs = [...new Set([...a.stakeholderReceived.map(s=>s.org), ...a.stakeholderSent.map(s=>s.org)])].filter(Boolean);
+  const recvMap = Object.fromEntries(a.stakeholderReceived.map(s=>[s.org,s.total]));
+  const sentMap = Object.fromEntries(a.stakeholderSent.map(s=>[s.org,s.total]));
+  const stkCompareData = {
+    labels: orgs,
+    datasets:[
+      {label:"Received", data: orgs.map(o=>recvMap[o]||0), backgroundColor: PALETTE[0]},
+      {label:"Sent back", data: orgs.map(o=>sentMap[o]||0), backgroundColor: PALETTE[1]},
+    ]
+  };
+
+  // Category analysis (replacement reasons)
+  const catEntries = Object.entries(a.categoryCounts).sort((x,y)=>y[1]-x[1]);
+  const catData = {
+    labels: catEntries.map(e=>e[0]),
+    datasets:[{data:catEntries.map(e=>e[1]), backgroundColor: catEntries.map((_,i)=>PALETTE[i%PALETTE.length])}]
+  };
+
+  // Treemap-style: render as proportional bars (since Chart.js core has no treemap)
+  const maxPart = Math.max(1, ...partEntries.map(e=>e[1]));
+
+  const subtabs = [
+    {id:"time", label:"Time Series"},
+    {id:"stakeholder", label:"Stakeholder"},
+    {id:"part", label:"BISAG Parts"},
+    {id:"lot", label:"Lots"},
+    {id:"category", label:"Categories"},
+  ];
+
+  return (
+    <div>
+      <div className="subtabs">
+        {subtabs.map(s=>(
+          <button key={s.id} className={sub===s.id?"active":""} onClick={()=>setSub(s.id)}>{s.label}</button>
+        ))}
+      </div>
+
+      {sub==="time" && (
+        <div className="panel">
+          <h3>Time-Series Analysis</h3>
+          <p className="desc">GSI report volume by receive date, from "Given by BISAG".</p>
+          {a.timeSeries.length ? <ChartCanvas type="line" height="380px" data={{
+            labels: a.timeSeries.map(p=>fmtDate(p.date)),
+            datasets:[{label:"GSI Report count", data:a.timeSeries.map(p=>p.value), borderColor:PALETTE[0], backgroundColor:PALETTE[0]+"22", fill:true, tension:.25}]
+          }} options={{responsive:true,maintainAspectRatio:false}} /> : <NoData/>}
+        </div>
+      )}
+
+      {sub==="stakeholder" && (
+        <div className="grid2">
+          <div className="panel">
+            <h3>Stakeholder Analysis</h3>
+            <p className="desc">Received vs. sent-back report volumes per organisation.</p>
+            {orgs.length ? <ChartCanvas type="bar" height="380px" data={stkCompareData} options={{responsive:true,maintainAspectRatio:false}} /> : <NoData/>}
+          </div>
+          <div className="panel">
+            <h3>Stakeholder × Part Heatmap</h3>
+            <p className="desc">Reports received per stakeholder per BISAG part.</p>
+            <Heatmap rows={a.heatmapStk} cols={a.heatmapParts} data={a.heatmapData} />
+          </div>
+        </div>
+      )}
+
+      {sub==="part" && (
+        <div className="grid2">
+          <div className="panel">
+            <h3>BISAG Part Analysis</h3>
+            <p className="desc">Reports received, grouped by BISAG part number.</p>
+            {partEntries.length ? <ChartCanvas type="bar" height="380px" data={partData} options={{responsive:true,maintainAspectRatio:false, plugins:{legend:{display:false}}}} /> : <NoData/>}
+          </div>
+          <div className="panel">
+            <h3>Part Volume — Treemap View</h3>
+            <p className="desc">Proportional share of report volume per part.</p>
+            <div style={{display:'flex', flexDirection:'column', gap:6, maxHeight:380, overflow:'auto'}}>
+              {partEntries.map(([p,v],i)=>(
+                <div key={p}>
+                  <div style={{display:'flex',justifyContent:'space-between',fontSize:12,marginBottom:3}}><b>{p}</b><span>{fmtNum(v)}</span></div>
+                  <div className="progress"><div style={{width:`${(v/maxPart)*100}%`, background:PALETTE[i%PALETTE.length]}}></div></div>
+                </div>
+              ))}
+              {!partEntries.length && <NoData/>}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {sub==="lot" && (
+        <div className="panel">
+          <h3>Lot Analysis</h3>
+          <p className="desc">Reports sent back per lot, aggregated across all stakeholders.</p>
+          {lotEntries.length ? <ChartCanvas type="bar" height="380px" data={lotData} options={{responsive:true,maintainAspectRatio:false, plugins:{legend:{display:false}}}} /> : <NoData/>}
+        </div>
+      )}
+
+      {sub==="category" && (
+        <div className="panel">
+          <h3>Category Analysis</h3>
+          <p className="desc">Distribution of replacement reasons / categories detected in "Sent back by GSI".</p>
+          {catEntries.length ? <div style={{maxWidth:480, margin:'0 auto'}}><ChartCanvas type="pie" height="360px" data={catData} options={{responsive:true,maintainAspectRatio:false}} /></div> : <NoData/>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+
+/* ---------- PENDING ANALYSIS PAGE ---------- */
+function PendingAnalysis({meta, analytics}){
+  const a = analytics;
+
+  // Stakeholder-wise received vs sent back, and pending = received - sentBack
+  const recvMap = Object.fromEntries(a.stakeholderReceived.map(s=>[s.org, s.total||0]));
+  const sentMap = Object.fromEntries(a.stakeholderSent.map(s=>[s.org, s.total||0]));
+  const orgs = [...new Set([...Object.keys(recvMap), ...Object.keys(sentMap)])].filter(Boolean);
+
+  const stkRows = orgs.map(o=>{
+    const recv = recvMap[o]||0, sent = sentMap[o]||0;
+    return {org:o, recv, sent, pending: recv-sent};
+  });
+
+  const totalRecv = sum(stkRows.map(r=>r.recv));
+  const totalSent = sum(stkRows.map(r=>r.sent));
+  const totalPending = totalRecv - totalSent;
+  const completionPct = totalRecv>0 ? (totalSent/totalRecv*100) : null;
+
+  // Clustered bar: received vs sent back
+  const clusteredData = {
+    labels: stkRows.map(r=>r.org),
+    datasets:[
+      {label:"Received", data: stkRows.map(r=>r.recv), backgroundColor: PALETTE[0]},
+      {label:"Sent Back", data: stkRows.map(r=>r.sent), backgroundColor: PALETTE[1]},
+    ]
+  };
+
+  // Pending ranking, horizontal bar, sorted descending
+  const pendingSorted = [...stkRows].sort((x,y)=>y.pending-x.pending);
+  const pendingData = {
+    labels: pendingSorted.map(r=>r.org),
+    datasets:[{label:"Pending (Received - Sent Back)", data: pendingSorted.map(r=>r.pending), backgroundColor: pendingSorted.map(r=> r.pending>=0? PALETTE[2] : PALETTE[1])}]
+  };
+
+  // Monthly trends
+  const monthlyRecvData = {
+    labels: a.monthlyReceived.map(m=>monthLabel(m.month)),
+    datasets:[{label:"Reports Received (BISAG)", data: a.monthlyReceived.map(m=>m.value), borderColor:PALETTE[0], backgroundColor:PALETTE[0]+"22", fill:true, tension:.25}]
+  };
+  const monthlySentData = {
+    labels: a.monthlySentBack.map(m=>monthLabel(m.month)),
+    datasets:[{label:"Reports Sent Back (GSI)", data: a.monthlySentBack.map(m=>m.value), borderColor:PALETTE[1], backgroundColor:PALETTE[1]+"22", fill:true, tension:.25}]
+  };
+
+  // Donut: stakeholder contribution share (by received)
+  const donutSorted = [...stkRows].sort((x,y)=>y.recv-x.recv);
+  const donutData = {
+    labels: donutSorted.map(r=>r.org),
+    datasets:[{data: donutSorted.map(r=>r.recv), backgroundColor: donutSorted.map((_,i)=>PALETTE[i%PALETTE.length])}]
+  };
+
+  // Cumulative progress
+  const cumulativeData = {
+    labels: a.cumulative.map(c=>monthLabel(c.month)),
+    datasets:[
+      {label:"Cumulative Received", data: a.cumulative.map(c=>c.received), borderColor:PALETTE[0], backgroundColor:"transparent", tension:.2},
+      {label:"Cumulative Sent Back", data: a.cumulative.map(c=>c.sentBack), borderColor:PALETTE[1], backgroundColor:"transparent", tension:.2},
+    ]
+  };
+
+  // Heatmap: Stakeholder x Lot performance, from "Stakeholder Sent back by GSI"
+  const stkSent = meta.sheets["Stakeholder Sent back by GSI"];
+  let heatRows=[], heatCols=[], heatData=[];
+  if(stkSent){
+    const orgCol = findCol(stkSent,"stakeholder") || findColLike(stkSent,/org name/i);
+    const lotCols = stkSent.columns.filter(c=>c.group==="lot").map(c=>c.name);
+    heatCols = lotCols;
+    stkSent.rows.forEach(r=>{
+      heatRows.push(r[orgCol]);
+      heatData.push(lotCols.map(l=> typeof r[l]==="number"? r[l]:0));
+    });
+  }
+
+  return (
+    <div>
+      <div className="kpi-grid">
+        <Kpi label="Total Reports Received" value={fmtNum(totalRecv)} />
+        <Kpi label="Total Reports Sent Back" value={fmtNum(totalSent)} alt />
+        <Kpi label="Total Pending" value={fmtNum(totalPending)} alt />
+        <Kpi label="Completion %" value={completionPct!=null? completionPct.toFixed(1)+"%" : "—"} />
+      </div>
+
+      <div className="panel" style={{marginBottom:18}}>
+        <h3>Stakeholder-wise Received vs Sent Back</h3>
+        <p className="desc">Comparison of total reports received and sent back per stakeholder organisation.</p>
+        {stkRows.length ? <ChartCanvas type="bar" height="380px" data={clusteredData} options={{responsive:true,maintainAspectRatio:false}} /> : <NoData/>}
+      </div>
+
+      <div className="panel" style={{marginBottom:18}}>
+        <h3>Pending Ranking (Received − Sent Back)</h3>
+        <p className="desc">Stakeholders ranked by the number of reports still pending. Negative values indicate more sent back than received.</p>
+        {pendingSorted.length ? <ChartCanvas type="bar" height={Math.max(280, pendingSorted.length*32)+"px"} data={pendingData} options={{responsive:true,maintainAspectRatio:false, indexAxis:'y', plugins:{legend:{display:false}}}} /> : <NoData/>}
+      </div>
+
+      <div className="grid2">
+        <div className="panel">
+          <h3>Monthly Trend — Reports Received from BISAG</h3>
+          <p className="desc">Monthly aggregation of "Given by BISAG" report counts.</p>
+          {a.monthlyReceived.length ? <ChartCanvas type="line" data={monthlyRecvData} options={{responsive:true,maintainAspectRatio:false, plugins:{legend:{display:false}}}} /> : <NoData/>}
+        </div>
+        <div className="panel">
+          <h3>Monthly Trend — Reports Sent Back by GSI</h3>
+          <p className="desc">Monthly aggregation of "Sent back by GSI" report counts.</p>
+          {a.monthlySentBack.length ? <ChartCanvas type="line" data={monthlySentData} options={{responsive:true,maintainAspectRatio:false, plugins:{legend:{display:false}}}} /> : <NoData/>}
+        </div>
+      </div>
+
+      <div className="grid2">
+        <div className="panel">
+          <h3>Stakeholder Contribution Share</h3>
+          <p className="desc">Share of total reports received, by stakeholder organisation.</p>
+          {donutSorted.length ? <ChartCanvas type="doughnut" data={donutData} options={{responsive:true,maintainAspectRatio:false, plugins:{legend:{position:'bottom', labels:{boxWidth:12,font:{size:10}}}}}} /> : <NoData/>}
+        </div>
+        <div className="panel">
+          <h3>Cumulative Received vs Sent Back</h3>
+          <p className="desc">Running totals over time, month by month.</p>
+          {a.cumulative.length ? <ChartCanvas type="line" data={cumulativeData} options={{responsive:true,maintainAspectRatio:false}} /> : <NoData/>}
+        </div>
+      </div>
+
+      <div className="panel">
+        <h3>Stakeholder × Lot Performance Heatmap</h3>
+        <p className="desc">Number of reports sent back per stakeholder per lot, from "Stakeholder Sent back by GSI".</p>
+        <Heatmap rows={heatRows} cols={heatCols} data={heatData} />
+      </div>
+    </div>
+  );
+}
+
+function Heatmap({rows, cols, data}){
+  if(!rows.length || !cols.length) return <NoData/>;
+  const flat = data.flat();
+  const max = Math.max(1,...flat);
+  return (
+    <div style={{overflow:'auto', maxHeight:380}}>
+      <div className="heatmap" style={{gridTemplateColumns:`120px repeat(${cols.length}, 1fr)`}}>
+        <div></div>
+        {cols.map(c=><div key={c} className="heat-col-label" style={{textAlign:'center'}}>{c.replace("Part-","P")}</div>)}
+        {rows.map((r,ri)=>(
+          <React.Fragment key={r+ri}>
+            <div className="heat-row-label" style={{display:'flex',alignItems:'center'}}>{r}</div>
+            {cols.map((c,ci)=>{
+              const v = data[ri][ci]||0;
+              const intensity = v/max;
+              const bg = `rgba(47,93,79,${0.12 + intensity*0.78})`;
+              return <div key={c} className="hcell" style={{background: v? bg : "var(--core-soft)", color: intensity>0.5?"#fff":"var(--ink)"}} title={`${r} / ${c}: ${v}`}>{v||""}</div>;
+            })}
+          </React.Fragment>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ---------- PAGE 3: DATA EXPLORER ---------- */
+function Explorer({meta, explorer}){
+  const {rows, columns} = explorer;
+  const [search, setSearch] = useState("");
+  const [sortCol, setSortCol] = useState(null);
+  const [sortDir, setSortDir] = useState(1);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
+  const [filters, setFilters] = useState({});
+  const [visibleCols, setVisibleCols] = useState(()=> {
+    const initial = {};
+    columns.slice(0,8).forEach(c=>initial[c.name]=true);
+    columns.slice(8).forEach(c=>initial[c.name]=false);
+    return initial;
+  });
+
+  useEffect(()=>{
+    const initial = {};
+    columns.forEach((c,i)=>initial[c.name]= i<8);
+    setVisibleCols(initial);
+    setPage(1);
+  }, [columns.map(c=>c.name).join(",")]);
+
+  // filterable columns: sheet, stakeholder, status, category, date
+  const filterCols = columns.filter(c=>["meta","stakeholder","status","category"].includes(c.group));
+
+  const filtered = useMemo(()=>{
+    let r = rows;
+    Object.entries(filters).forEach(([col,val])=>{
+      if(val) r = r.filter(row=> String(row[col]??"") === val);
+    });
+    if(search.trim()){
+      const s = search.toLowerCase();
+      r = r.filter(row=> Object.values(row).some(v=> v!=null && String(v instanceof Date ? v.toLocaleDateString():v).toLowerCase().includes(s)));
+    }
+    if(sortCol){
+      r = [...r].sort((a,b)=>{
+        let av=a[sortCol], bv=b[sortCol];
+        if(av==null) return 1; if(bv==null) return -1;
+        if(av instanceof Date && bv instanceof Date) return (av-bv)*sortDir;
+        if(typeof av==="number" && typeof bv==="number") return (av-bv)*sortDir;
+        return String(av).localeCompare(String(bv))*sortDir;
+      });
+    }
+    return r;
+  }, [rows, filters, search, sortCol, sortDir]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length/pageSize));
+  const pageRows = filtered.slice((page-1)*pageSize, page*pageSize);
+  const activeCols = columns.filter(c=>visibleCols[c.name]);
+
+  const toggleSort = (col)=>{
+    if(sortCol===col) setSortDir(d=>-d);
+    else { setSortCol(col); setSortDir(1); }
+  };
+
+  const exportCSV = ()=>{
+    const header = activeCols.map(c=>c.name).join(",");
+    const body = filtered.map(r=> activeCols.map(c=>{
+      let v = r[c.name];
+      if(v instanceof Date) v = v.toLocaleDateString();
+      v = v==null? "" : String(v).replace(/"/g,'""');
+      return /[",\n]/.test(v) ? `"${v}"` : v;
+    }).join(",")).join("\n");
+    download(header+"\n"+body, "ngdr_export.csv", "text/csv");
+  };
+  const exportExcel = ()=>{
+    const data = filtered.map(r=>{
+      const o = {};
+      activeCols.forEach(c=>{ let v=r[c.name]; o[c.name]= v instanceof Date? v.toLocaleDateString(): v; });
+      return o;
+    });
+    const ws = XLSX.utils.json_to_sheet(data);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Export");
+    XLSX.writeFile(wb, "ngdr_export.xlsx");
+  };
+
+  return (
+    <div>
+      <div className="filterbar">
+        <div className="fgroup search">
+          <label>Search</label>
+          <input type="text" placeholder="Search all columns…" value={search} onChange={e=>{setSearch(e.target.value); setPage(1);}} />
+        </div>
+        {filterCols.map(c=>{
+          const options = [...new Set(rows.map(r=>r[c.name]).filter(v=>v!=null))].map(String).sort();
+          if(options.length<2 || options.length>40) return null;
+          return (
+            <div className="fgroup" key={c.name}>
+              <label>{c.display || c.name}</label>
+              <select value={filters[c.name]||""} onChange={e=>{setFilters(f=>({...f,[c.name]:e.target.value})); setPage(1);}}>
+                <option value="">All</option>
+                {options.map(o=><option key={o} value={o}>{o}</option>)}
+              </select>
+            </div>
+          );
+        })}
+        <div className="fgroup">
+          <label>Rows / page</label>
+          <select value={pageSize} onChange={e=>{setPageSize(Number(e.target.value)); setPage(1);}}>
+            {[10,25,50,100].map(n=><option key={n} value={n}>{n}</option>)}
+          </select>
+        </div>
+        <button className="btn sm" onClick={exportCSV}>⬇ CSV</button>
+        <button className="btn sm primary" onClick={exportExcel}>⬇ Excel</button>
+      </div>
+
+      <div className="panel" style={{marginBottom:18}}>
+        <h3>Columns</h3>
+        <p className="desc">{filtered.length} row(s) match current filters · {activeCols.length}/{columns.length} columns shown</p>
+        <div className="colpicker">
+          {columns.map(c=>(
+            <label key={c.name}>
+              <input type="checkbox" checked={!!visibleCols[c.name]} onChange={()=>setVisibleCols(v=>({...v,[c.name]:!v[c.name]}))} />
+              {c.display||c.name}
+              {c.group==="unknown" && <span className="pill" style={{marginLeft:4}}>new</span>}
+            </label>
+          ))}
+        </div>
+      </div>
+
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              {activeCols.map(c=>(
+                <th key={c.name} onClick={()=>toggleSort(c.name)}>
+                  {c.display||c.name}
+                  {sortCol===c.name && <span className="arrow">{sortDir===1?"▲":"▼"}</span>}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {pageRows.map((r,i)=>(
+              <tr key={i}>
+                {activeCols.map(c=>{
+                  let v = r[c.name];
+                  const isNum = typeof v === "number";
+                  if(v instanceof Date) v = fmtDate(v);
+                  return <td key={c.name} className={isNum?"cell-num":""}>{v==null?"":(isNum?fmtNum(v):String(v))}</td>;
+                })}
+              </tr>
+            ))}
+            {!pageRows.length && <tr><td colSpan={activeCols.length||1}><NoData/></td></tr>}
+          </tbody>
+        </table>
+      </div>
+      <div className="pagination">
+        <div>Page {page} of {totalPages}</div>
+        <div className="pages">
+          <button className="btn sm" disabled={page<=1} onClick={()=>setPage(p=>Math.max(1,p-1))}>‹ Prev</button>
+          <button className="btn sm" disabled={page>=totalPages} onClick={()=>setPage(p=>Math.min(totalPages,p+1))}>Next ›</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function download(content, filename, mime){
+  const blob = new Blob([content], {type:mime});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; a.click();
+  URL.revokeObjectURL(url);
+}
+
+/* ---------- PAGE 4: QUALITY & MONITORING ---------- */
+function Quality({meta, analytics}){
+  const a = analytics;
+
+  // Missing data analysis per sheet
+  const missingBySheet = Object.values(meta.sheets).map(sheet=>{
+    let totalCells=0, missing=0;
+    const perCol = {};
+    sheet.columns.forEach(c=>{
+      let colMissing=0;
+      sheet.rows.forEach(r=>{
+        totalCells++;
+        if(r[c.name]==null || r[c.name]===""){ missing++; colMissing++; }
+      });
+      perCol[c.name]=colMissing;
+    });
+    return {sheet:sheet.name, rowCount:sheet.rowCount, colCount:sheet.columns.length, totalCells, missing, pct: totalCells? (missing/totalCells*100):0, perCol};
+  });
+
+  // Anomaly detection: numeric outliers using IQR per numeric column
+  const anomalies = [];
+  Object.values(meta.sheets).forEach(sheet=>{
+    sheet.columns.filter(c=>c.group==="metric"||c.group==="part"||c.group==="lot").forEach(c=>{
+      const vals = sheet.rows.map(r=>r[c.name]).filter(v=>typeof v==="number");
+      if(vals.length<4) return;
+      const sorted=[...vals].sort((a,b)=>a-b);
+      const q1=sorted[Math.floor(sorted.length*0.25)], q3=sorted[Math.floor(sorted.length*0.75)];
+      const iqr=q3-q1; const upper=q3+1.5*iqr;
+      const outliers = vals.filter(v=>v>upper && upper>0);
+      if(outliers.length) anomalies.push({sheet:sheet.name, column:c.name, count:outliers.length, max:Math.max(...outliers), threshold:upper});
+    });
+  });
+
+  // Stakeholder efficiency: received vs sent-back ratio
+  const recvMap = Object.fromEntries(a.stakeholderReceived.map(s=>[s.org,s.total]));
+  const sentMap = Object.fromEntries(a.stakeholderSent.map(s=>[s.org,s.total]));
+  const orgs = [...new Set([...Object.keys(recvMap), ...Object.keys(sentMap)])];
+  const efficiency = orgs.map(o=>{
+    const recv=recvMap[o]||0, sentb=sentMap[o]||0;
+    const rate = recv>0 ? (sentb/recv*100) : null;
+    return {org:o, recv, sentb, rate};
+  }).sort((x,y)=>(y.rate||0)-(x.rate||0));
+
+  const totalMissing = missingBySheet.reduce((s,m)=>s+m.missing,0);
+  const totalCells = missingBySheet.reduce((s,m)=>s+m.totalCells,0);
+
+  return (
+    <div>
+      <div className="kpi-grid">
+        <Kpi label="Sheets Loaded" value={Object.keys(meta.sheets).length} />
+        <Kpi label="Total Records" value={fmtNum(Object.values(meta.sheets).reduce((s,sh)=>s+sh.rowCount,0))} />
+        <Kpi label="Missing Cells" value={`${fmtNum(totalMissing)} (${totalCells?((totalMissing/totalCells)*100).toFixed(1):0}%)`} alt />
+        <Kpi label="Anomalies Flagged" value={anomalies.length} alt />
+        <Kpi label="New Fields Detected" value={meta.newFields.length} />
+        <Kpi label="Replacement Rate" value={a.totalGsiReports? ((a.totalReplacements/a.totalGsiReports)*100).toFixed(2)+"%" : "—"} />
+      </div>
+
+      <div className="grid2">
+        <div className="panel">
+          <h3>Missing Data by Sheet</h3>
+          <p className="desc">Share of empty cells per sheet.</p>
+          <ChartCanvas type="bar" data={{
+            labels: missingBySheet.map(m=>m.sheet),
+            datasets:[{label:"Missing %", data: missingBySheet.map(m=>m.pct.toFixed(1)), backgroundColor: PALETTE[1]}]
+          }} options={{responsive:true,maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{y:{max:100}}}} />
+        </div>
+        <div className="panel">
+          <h3>Stakeholder Efficiency</h3>
+          <p className="desc">Sent-back rate as a % of reports received per stakeholder.</p>
+          {efficiency.filter(e=>e.rate!=null).length ? <ChartCanvas type="bar" data={{
+            labels: efficiency.filter(e=>e.rate!=null).map(e=>e.org),
+            datasets:[{label:"Return rate %", data: efficiency.filter(e=>e.rate!=null).map(e=>e.rate.toFixed(1)), backgroundColor: PALETTE[2]}]
+          }} options={{responsive:true,maintainAspectRatio:false, indexAxis:'y', plugins:{legend:{display:false}}}} /> : <NoData/>}
+        </div>
+      </div>
+
+      <div className="grid2">
+        <div className="panel">
+          <h3>Anomaly Detection</h3>
+          <p className="desc">Numeric values exceeding the IQR-based upper threshold (1.5×IQR above Q3) per column.</p>
+          {anomalies.length ? (
+            <ul className="insight-list">
+              {anomalies.map((an,i)=>(
+                <li key={i}><span className="tag warn">Outlier</span><span><b>{an.sheet}</b> — column <b>{an.column}</b>: {an.count} value(s) exceed the expected range (threshold ≈ {fmtNum(an.threshold)}, max observed {fmtNum(an.max)}).</span></li>
+              ))}
+            </ul>
+          ) : <NoData/>}
+        </div>
+        <div className="panel">
+          <h3>New Fields Detected</h3>
+          <p className="desc">Columns that could not be classified by name pattern. They remain available in Data Explorer.</p>
+          {meta.newFields.length ? meta.newFields.map((f,i)=>(
+            <div className="field-card" key={i}>
+              <div className="ftitle">{f.column} <span className="pill">{f.suggested}</span></div>
+              <div className="fmeta">Sheet: {f.sheet} · Data type: {f.dataType}</div>
+              <div className="fsample">Sample values: {f.samples.join(", ")||"—"}</div>
+            </div>
+          )) : <NoData/>}
+        </div>
+      </div>
+
+      <div className="panel">
+        <h3>Processing Performance Overview</h3>
+        <p className="desc">Per-sheet structure summary, used to verify the metadata model.</p>
+        <div className="badge-row">
+          {Object.values(meta.sheets).map(s=>(
+            <span className="badge" key={s.name}>{s.name}: {s.rowCount} rows × {s.columns.length} cols</span>
+          ))}
+        </div>
+        <div style={{marginTop:14, display:'flex', flexWrap:'wrap', gap:10}}>
+          <span className="badge">Stakeholders: {meta.stakeholders.length}</span>
+          <span className="badge">Lots: {meta.lots.length}</span>
+          <span className="badge">BISAG Parts: {meta.parts.length}</span>
+          <span className="badge">Categories: {meta.categories.length}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
