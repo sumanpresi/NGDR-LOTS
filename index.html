@@ -251,12 +251,49 @@ tfoot td{padding:8px 12px;border-top:2px solid var(--core);background:var(--core
 .badge{font-size:11px;padding:3px 9px;border-radius:6px;background:var(--core-soft);color:var(--core);font-weight:700;}
 
 @media(max-width:760px){
-  .sidebar{position:fixed;left:0;top:0;height:100vh;z-index:50;width:230px;}
-  .sidebar.collapsed{width:0;padding:0;}
-  .topbar{padding:14px 16px;}
-  .content{padding:14px 16px 40px;}
-  .grid2,.grid3{grid-template-columns:1fr;}
-  thead th, tbody td{padding:7px 8px;}
+  .sidebar{position:fixed;left:0;top:0;height:100vh;z-index:50;width:230px;transition:transform .25s ease;box-shadow:2px 0 12px rgba(0,0,0,0.25);}
+  .sidebar.collapsed{transform:translateX(-100%);width:230px;}
+  .main{width:100%;}
+  .topbar{padding:12px 14px;gap:10px;}
+  .topbar h1{font-size:18px;}
+  .topbar .sub{font-size:11px;}
+  .content{padding:12px 12px 40px;}
+  .grid2,.grid3{grid-template-columns:1fr;gap:12px;}
+  .kpi-grid{grid-template-columns:repeat(2,1fr);gap:10px;}
+  .kpi{padding:12px;}
+  .kpi .value{font-size:22px;}
+  .kpi .label{font-size:10px;}
+  .panel{padding:14px;}
+  .panel h3{font-size:14px;flex-direction:column;align-items:flex-start;gap:4px;}
+  thead th, tbody td{padding:7px 8px;font-size:12px;}
+  .chart-wrap{height:240px;}
+  .chart-wrap.tall{height:300px;}
+  .topbar-actions{width:100%;justify-content:flex-start;}
+  .btn{padding:8px 12px;font-size:12px;}
+  .filterbar{flex-direction:column;align-items:stretch;padding:12px;}
+  .filterbar .fgroup{width:100%;}
+  .filterbar select, .filterbar input[type=text], .filterbar input[type=date]{width:100%;min-width:0;}
+  .filterbar .search{order:-1;}
+  .pagination{flex-direction:column;align-items:flex-start;gap:8px;}
+  .subtabs{overflow-x:auto;flex-wrap:nowrap;padding-bottom:4px;-webkit-overflow-scrolling:touch;}
+  .subtabs button{flex-shrink:0;}
+  .badge-row{gap:6px;}
+  .badge, .pill{font-size:10px;}
+  .hamburger{display:flex;}
+}
+@media(min-width:761px){
+  .hamburger{display:none;}
+}
+.hamburger{
+  align-items:center;justify-content:center;width:38px;height:38px;border-radius:7px;
+  border:1px solid var(--line);background:var(--card);cursor:pointer;flex-shrink:0;
+  font-size:18px;color:var(--ink);
+}
+.sidebar-backdrop{
+  display:none;position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:40;
+}
+@media(max-width:760px){
+  .sidebar-backdrop{display:block;}
 }
 </style>
 </head>
@@ -673,7 +710,7 @@ function App(){
   const [explorer, setExplorer] = useState({rows:[],columns:[]});
   const [tab, setTab] = useState("summary");
   const [dark, setDark] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(()=> window.innerWidth > 760);
   const [fileName, setFileName] = useState(null);
   const fileInput = useRef(null);
 
@@ -718,7 +755,7 @@ function App(){
         </div>
         <nav className="nav">
           {tabs.map((t,i)=>(
-            <button key={t.id} className={tab===t.id?"active":""} onClick={()=>setTab(t.id)}>
+            <button key={t.id} className={tab===t.id?"active":""} onClick={()=>{setTab(t.id); if(window.innerWidth<=760) setSidebarOpen(false);}}>
               <span className="num">{i+1}</span>
               <span className="nav-label">{t.label}</span>
             </button>
@@ -730,12 +767,16 @@ function App(){
           </button>
         </div>
       </aside>
+      {sidebarOpen && <div className="sidebar-backdrop" onClick={()=>setSidebarOpen(false)}></div>}
 
       <div className="main">
         <header className="topbar">
-          <div>
-            <h1>{meta ? "NGDR Exploration Report — Lot Status" : "NGDR Exploration Report — Lot Status"}</h1>
-            <div className="sub">{(fileName && meta) ? `Source: ${fileName} — ${Object.keys(meta.sheets).length} sheet(s) detected` : "Upload an Excel workbook to begin"}</div>
+          <div style={{display:'flex',alignItems:'center',gap:10}}>
+            <button className="hamburger" onClick={()=>setSidebarOpen(s=>!s)} title="Menu">☰</button>
+            <div>
+              <h1>{meta ? "NGDR Exploration Report — Lot Status" : "NGDR Exploration Report — Lot Status"}</h1>
+              <div className="sub">{(fileName && meta) ? `Source: ${fileName} — ${Object.keys(meta.sheets).length} sheet(s) detected` : "Upload an Excel workbook to begin"}</div>
+            </div>
           </div>
           <div className="topbar-actions">
             <button className="btn" onClick={()=>setDark(d=>!d)}>{dark?"☀ Light":"🌙 Dark"}</button>
